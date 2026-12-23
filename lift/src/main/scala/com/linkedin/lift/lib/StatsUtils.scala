@@ -447,13 +447,19 @@ object StatsUtils {
     */
   def computeAUC(data: Seq[ModelPrediction]): Double = {
     val (fpr, tpr) = computeROCCurve(data)
+    val curve = fpr.zip(tpr)
 
-    if (fpr.length == 1 && tpr.length == 1) {
+    if (curve.length <= 1 && curve.forall { case (x, y) => x.isNaN || y.isNaN }) {
+      // AUC is undefined without both positive and negative labels
       0.0
     } else {
+      // The ROC curve starts at (0, 0). This point is not part of the output of
+      // computeROCCurve, but without it the area up to the first threshold is
+      // lost if several data points share the highest score.
+      //
       // Integral from a to b of f(x) is estimated by computing the area of the
       // trapezium (formed by a, b, f(a) and f(b)) as (b-a) * (f(a) + f(b)) / 2
-      fpr.zip(tpr)
+      ((0.0, 0.0) +: curve)
         .sliding(2)
         .foldLeft(0.0) { case (auc, slidingWindow) =>
           val xDiff = slidingWindow(1)._1 - slidingWindow.head._1
