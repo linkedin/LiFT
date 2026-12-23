@@ -307,4 +307,27 @@ class StatsUtilsTest {
     val auc3 = StatsUtils.computeAUC(predictions3)
     Assert.assertEquals(StatsUtils.roundDouble(auc3), 1.0)
   }
+
+  @Test(description = "computeAUC when several data points share the highest score")
+  def testComputeAUCWithTiesAtHighestScore(): Unit = {
+    def makePredictions(tp: Int, fn: Int, fp: Int, tn: Int): Seq[ModelPrediction] =
+      Seq.fill(tp)(ModelPrediction(label = 1, prediction = 1.0, dimensionValue = "")) ++
+        Seq.fill(fn)(ModelPrediction(label = 1, prediction = 0.0, dimensionValue = "")) ++
+        Seq.fill(fp)(ModelPrediction(label = 0, prediction = 1.0, dimensionValue = "")) ++
+        Seq.fill(tn)(ModelPrediction(label = 0, prediction = 0.0, dimensionValue = ""))
+
+    // For 0/1 predictions, AUC = (TPR + TNR) / 2
+    val auc1 = StatsUtils.computeAUC(makePredictions(tp = 5, fn = 5, fp = 1, tn = 9))
+    Assert.assertEquals(StatsUtils.roundDouble(auc1), 0.7)
+    val auc2 = StatsUtils.computeAUC(makePredictions(tp = 8, fn = 2, fp = 4, tn = 6))
+    Assert.assertEquals(StatsUtils.roundDouble(auc2), 0.7)
+
+    // The same score for every data point
+    val auc3 = StatsUtils.computeAUC(makePredictions(tp = 4, fn = 0, fp = 6, tn = 0))
+    Assert.assertEquals(StatsUtils.roundDouble(auc3), 0.5)
+
+    // AUC is undefined for a single class
+    Assert.assertEquals(StatsUtils.computeAUC(makePredictions(tp = 4, fn = 0, fp = 0, tn = 0)), 0.0)
+    Assert.assertEquals(StatsUtils.computeAUC(Seq.empty), 0.0)
+  }
 }
